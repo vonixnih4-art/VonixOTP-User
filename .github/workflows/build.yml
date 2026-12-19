@@ -5,14 +5,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract project
+      - name: Extract and fix
         run: |
           mkdir -p project
           unzip -o *.zip -d project
           DIR=$(dirname $(find project -name settings.gradle | head -1))
           echo "PROJECT_DIR=$DIR" >> $GITHUB_ENV
-          echo "Folder project: $DIR"
-          ls -la "$DIR"
+          STRINGS=$(find project -path "*res/values/strings.xml" | head -1)
+          echo "File strings: $STRINGS"
+          cat "$STRINGS"
+          python3 - "$STRINGS" << 'PY'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p).read()
+          # kalau link ketaruh di name="https://...", pindahkan jadi name="app_url"
+          s = re.sub(r'name="https?://[^"]*"', 'name="app_url"', s)
+          s = re.sub(r"name='https?://[^']*'", 'name="app_url"', s)
+          open(p, 'w').write(s)
+          print("--- setelah diperbaiki ---")
+          print(s)
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
